@@ -1,40 +1,45 @@
 #!/usr/bin/env python3
-"""bf_compile - Compile Brainfuck to Python."""
-import sys
+"""Optimizing Brainfuck compiler — compiles BF to Python."""
+import sys, re
 
-def compile_bf(code):
-    lines = ['#!/usr/bin/env python3', 'import sys', 'tape=[0]*30000', 'ptr=0']
-    indent = 0
+def optimize(code):
+    code = re.sub(r'[^><+\-\.\,\[\]]', '', code)
+    # Run-length encode
+    ops = []
     i = 0
     while i < len(code):
         c = code[i]
-        if c in '+-':
-            count = 0
-            while i < len(code) and code[i] == c: count += 1; i += 1
-            op = '+' if c == '+' else '-'
-            lines.append('  '*indent + f'tape[ptr]{op}={count}'); continue
-        elif c in '<>':
-            count = 0
-            while i < len(code) and code[i] == c: count += 1; i += 1
-            op = '+' if c == '>' else '-'
-            lines.append('  '*indent + f'ptr{op}={count}'); continue
-        elif c == '.': lines.append('  '*indent + 'sys.stdout.write(chr(tape[ptr]%256))')
-        elif c == ',': lines.append('  '*indent + 'tape[ptr]=ord(sys.stdin.read(1)or chr(0))')
-        elif c == '[': lines.append('  '*indent + 'while tape[ptr]:'); indent += 1
-        elif c == ']': indent -= 1
-        i += 1
+        if c in '><+-':
+            count = 1
+            while i + count < len(code) and code[i + count] == c: count += 1
+            ops.append((c, count))
+            i += count
+        else:
+            ops.append((c, 1)); i += 1
+    return ops
+
+def compile_to_python(ops):
+    lines = ['tape = [0] * 30000', 'ptr = 0']
+    indent = 0
+    for op, count in ops:
+        pad = '    ' * indent
+        if op == '>': lines.append(f'{pad}ptr += {count}')
+        elif op == '<': lines.append(f'{pad}ptr -= {count}')
+        elif op == '+': lines.append(f'{pad}tape[ptr] = (tape[ptr] + {count}) % 256')
+        elif op == '-': lines.append(f'{pad}tape[ptr] = (tape[ptr] - {count}) % 256')
+        elif op == '.': lines.append(f'{pad}print(chr(tape[ptr]), end="")')
+        elif op == ',': lines.append(f'{pad}tape[ptr] = ord(input()[0]) if True else 0')
+        elif op == '[': lines.append(f'{pad}while tape[ptr]:'); indent += 1
+        elif op == ']': indent -= 1
     return '\n'.join(lines)
 
-def main():
-    args = sys.argv[1:]
-    if not args or '-h' in args:
-        print("Usage: bf_compile.py FILE [-o OUTPUT.py] | bf_compile.py -e CODE"); return
-    if args[0] == '-e': code = args[1]
-    else: code = open(args[0]).read()
-    py = compile_bf(code)
-    if '-o' in args:
-        with open(args[args.index('-o')+1], 'w') as f: f.write(py)
-        print(f"Compiled to {args[args.index('-o')+1]}")
-    else: print(py)
-
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    if len(sys.argv) < 2: print("Usage: bf_compile.py <file.bf|code> [--run|--emit]"); sys.exit(1)
+    try: code = open(sys.argv[1]).read()
+    except: code = sys.argv[1]
+    ops = optimize(code)
+    py = compile_to_python(ops)
+    if '--emit' in sys.argv:
+        print(py)
+    elif '--run' in sys.argv or '--emit' not in sys.argv:
+        exec(py)

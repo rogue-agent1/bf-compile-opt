@@ -1,7 +1,7 @@
 # bf-compile
-Compile Brainfuck to optimized Python. Zero dependencies.
+Optimizing Brainfuck compiler to Python. Zero dependencies.
 ## Usage
-```
-python3 bf_compile.py hello.bf -o hello.py
-python3 bf_compile.py -e "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++."
+```bash
+python3 bf_compile.py hello.bf --run
+python3 bf_compile.py "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++." --emit
 ```
